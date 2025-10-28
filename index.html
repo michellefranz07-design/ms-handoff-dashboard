@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ListEngage Managed Services Dashboard</title>
+    <style>
+      body { margin: 0; font-family: Inter, system-ui, Arial, sans-serif; background:#f6f7fb; color:#1f2937; }
+      .wrap { padding: 24px; max-width: 1400px; margin: 0 auto; }
+      .row { display:grid; grid-template-columns: repeat(12, 1fr); gap:16px; }
+      .card { background:#fff; border-radius:14px; box-shadow: 0 6px 14px rgba(15,23,42,0.08); padding:16px; }
+      .kpi { text-align:center; padding:18px 10px; border-left:5px solid #1d4ed8; }
+      .kpi small { color:#6b7280; text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+      .kpi h2 { margin:8px 0 0; font-size:28px; }
+      .header { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid #e5e7eb; margin-bottom:16px; }
+      .title { display:flex; align-items:center; gap:10px; }
+      .title h1 { margin:0; font-size:28px; color:#1e3a8a; }
+      .subtitle { color:#6b7280; margin:2px 0 0; font-size:13px; }
+      .controls { display:flex; gap:8px; align-items:center; }
+      select, button { border:1px solid #d1d5db; border-radius:10px; padding:8px 10px; background:#fff; cursor:pointer; }
+      button.primary { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+      h3 { margin:0 0 8px; color:#1e3a8a; }
+      table { width:100%; border-collapse:collapse; }
+      thead { background:#f3f4f6; }
+      th, td { padding:10px; text-align:left; border-bottom:1px solid #e5e7eb; }
+      .pill { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; display:inline-block; }
+      .pill.green { background:#e8f5e9; color:#2e7d32; }
+      .pill.yellow { background:#fff8e1; color:#b08900; }
+      .pill.red { background:#ffebee; color:#c62828; }
+      .icon { width: 28px; height: 28px; vertical-align: -6px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- React + ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+
+    <!-- Recharts -->
+    <script src="https://unpkg.com/recharts/umd/Recharts.min.js"></script>
+
+    <!-- html2canvas -->
+    <script src="https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+    <script>
+      const { useEffect, useState } = React;
+      const { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, LineChart, Line } = Recharts;
+
+      function useAutoRefresh() {
+        useEffect(() => {
+          const params = new URLSearchParams(window.location.search);
+          const refresh = parseInt(params.get('refresh') || '0', 10);
+          if (refresh > 0) {
+            const id = setInterval(() => window.location.reload(), refresh * 1000);
+            return () => clearInterval(id);
+          }
+        }, []);
+      }
+
+      function App() {
+        useAutoRefresh();
+        const [clientFilter, setClientFilter] = useState('All Clients');
+
+        const kpis = [
+          { label: 'Total Handoffs', value: 18 },
+          { label: '% Complete', value: '78%' },
+          { label: 'Rework Rate', value: '25%' },
+          { label: 'Avg Time Lost', value: '2.3 hrs' }
+        ];
+
+        const handoffData = [
+          { client: 'Huggies', complete: 6, inProgress: 2 },
+          { client: 'Kleenex', complete: 4, inProgress: 1 },
+          { client: 'Saks Off Fifth', complete: 3, inProgress: 2 },
+          { client: 'Cottonelle', complete: 2, inProgress: 1 }
+        ];
+
+        const lessonsData = [
+          { name: 'Missing CRF Info', value: 5 },
+          { name: 'Data Mapping Gaps', value: 3 },
+          { name: 'Asset Revisions', value: 4 },
+          { name: 'QA Plan Incomplete', value: 2 }
+        ];
+
+        const reworkTrend = [
+          { month: 'June', reworks: 3 },
+          { month: 'July', reworks: 4 },
+          { month: 'August', reworks: 2 },
+          { month: 'September', reworks: 5 },
+          { month: 'October', reworks: 3 }
+        ];
+
+        const COLORS = ['#1976D2', '#43A047', '#F9A825', '#E53935'];
+
+        const exportPng = async () => {
+          const el = document.getElementById('dashboard-wrapper');
+          const canvas = await html2canvas(el);
+          const a = document.createElement('a');
+          a.download = 'ListEngage_Dashboard.png';
+          a.href = canvas.toDataURL('image/png');
+          a.click();
+        };
+
+        const copyEmbedCode = () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('refresh', '300'); // default 5 minutes
+          const iframe = `<iframe src="${url.toString()}" width="1200" height="800" style="border:0" allowfullscreen loading="lazy"></iframe>`;
+          navigator.clipboard.writeText(iframe).then(() => {
+            alert('Embed code copied! Paste into Smartsheet Web Content, Confluence, or SharePoint.');
+          });
+        };
+
+        const filteredHandoffs = clientFilter === 'All Clients'
+          ? handoffData
+          : handoffData.filter(d => d.client === clientFilter);
+
+        return React.createElement(
+          'div',
+          { className: 'wrap' },
+          React.createElement('div', { className: 'card header', id: 'top' },
+            React.createElement('div', { className: 'title' },
+              // Simple inline SVG briefcase
+              React.createElement('svg', { className: 'icon', viewBox: '0 0 24 24', fill: 'none', stroke: '#1d4ed8', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+                React.createElement('rect', { x: '3', y: '7', width: '18', height: '13', rx: '2', ry: '2' }),
+                React.createElement('path', { d: 'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' })
+              ),
+              React.createElement('div', null,
+                React.createElement('h1', null, 'ListEngage Managed Services Dashboard'),
+                React.createElement('p', { className: 'subtitle' }, 'Client Portfolio: KCNA / Saks / Lucky Brand')
+              )
+            ),
+            React.createElement('div', { className: 'controls' },
+              React.createElement('select', { value: clientFilter, onChange: e => setClientFilter(e.target.value) },
+                React.createElement('option', null, 'All Clients'),
+                React.createElement('option', null, 'Huggies'),
+                React.createElement('option', null, 'Kleenex'),
+                React.createElement('option', null, 'Saks Off Fifth'),
+                React.createElement('option', null, 'Cottonelle')
+              ),
+              React.createElement('button', { className: 'primary', onClick: exportPng },
+                // download icon
+                React.createElement('svg', { className: 'icon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: 'margin-right:6px' },
+                  React.createElement('path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }),
+                  React.createElement('polyline', { points: '7 10 12 15 17 10' }),
+                  React.createElement('line', { x1: '12', y1: '15', x2: '12', y2: '3' })
+                ),
+                'Export PNG'
+              ),
+              React.createElement('button', { onClick: copyEmbedCode },
+                // code icon
+                React.createElement('svg', { className: 'icon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: 'margin-right:6px' },
+                  React.createElement('polyline', { points: '16 18 22 12 16 6' }),
+                  React.createElement('polyline', { points: '8 6 2 12 8 18' })
+                ),
+                'Copy Embed Code'
+              )
+            )
+          ),
+
+          React.createElement('div', { id: 'dashboard-wrapper', className: 'row' },
+            // KPI Cards
+            ...kpis.map(k =>
+              React.createElement('div', { key: k.label, className: 'card kpi', style: { gridColumn: 'span 3' } },
+                React.createElement('small', null, k.label),
+                React.createElement('h2', null, k.value)
+              )
+            ),
+
+            // Handoffs by Client (Bar)
+            React.createElement('div', { className: 'card', style: { gridColumn: 'span 8' } },
+              React.createElement('h3', null, 'Handoffs by Client'),
+              React.createElement('div', { style: { width: '100%', height: 320 } },
+                React.createElement(ResponsiveContainer, null,
+                  React.createElement(BarChart, { data: filteredHandoffs },
+                    React.createElement(XAxis, { dataKey: 'client' }),
+                    React.createElement(YAxis, null),
+                    React.createElement(Tooltip, null),
+                    React.createElement(Bar, { dataKey: 'complete', stackId: 'a', fill: '#43A047', name: 'Complete' }),
+                    React.createElement(Bar, { dataKey: 'inProgress', stackId: 'a', fill: '#FDD835', name: 'In Progress' })
+                  )
+                )
+              )
+            ),
+
+            // Lessons Learned (Pie)
+            React.createElement('div', { className: 'card', style: { gridColumn: 'span 4' } },
+              React.createElement('h3', null, 'Top Lessons Learned (Root Causes)'),
+              React.createElement('div', { style: { width: '100%', height: 320 } },
+                React.createElement(ResponsiveContainer, null,
+                  React.createElement(PieChart, null,
+                    React.createElement(Pie, { data: lessonsData, dataKey: 'value', nameKey: 'name', outerRadius: 110, label: true },
+                      lessonsData.map((entry, i) => React.createElement(Cell, { key: i, fill: COLORS[i % COLORS.length] }))
+                    ),
+                    React.createElement(Tooltip, null)
+                  )
+                )
+              )
+            ),
+
+            // Rework Trend (Line)
+            React.createElement('div', { className: 'card', style: { gridColumn: 'span 12' } },
+              React.createElement('h3', null, 'Rework Trend Over Time'),
+              React.createElement('div', { style: { width: '100%', height: 260 } },
+                React.createElement(ResponsiveContainer, null,
+                  React.createElement(LineChart, { data: reworkTrend },
+                    React.createElement(XAxis, { dataKey: 'month' }),
+                    React.createElement(YAxis, null),
+                    React.createElement(Tooltip, null),
+                    React.createElement(Line, { type: 'monotone', dataKey: 'reworks', stroke: '#E53935', strokeWidth: 3, dot: { r: 5 } })
+                  )
+                )
+              )
+            ),
+
+            // Table
+            React.createElement('div', { className: 'card', style: { gridColumn: 'span 12' } },
+              React.createElement('h3', null, 'Active or At-Risk Campaigns'),
+              React.createElement('table', null,
+                React.createElement('thead', null,
+                  React.createElement('tr', null,
+                    React.createElement('th', null, 'Client'),
+                    React.createElement('th', null, 'Campaign'),
+                    React.createElement('th', null, 'Status'),
+                    React.createElement('th', null, 'Impact'),
+                    React.createElement('th', null, 'Next Step')
+                  )
+                ),
+                React.createElement('tbody', null,
+                  React.createElement('tr', null,
+                    React.createElement('td', null, 'Kleenex'),
+                    React.createElement('td', null, 'Holiday Offer'),
+                    React.createElement('td', null, React.createElement('span', { className: 'pill yellow' }, 'Needs Follow-Up')),
+                    React.createElement('td', null, React.createElement('span', { className: 'pill red' }, 'High')),
+                    React.createElement('td', null, 'Implementation to resend QA Plan')
+                  ),
+                  React.createElement('tr', null,
+                    React.createElement('td', null, 'Saks Off Fifth'),
+                    React.createElement('td', null, 'Flash Sale 11/2'),
+                    React.createElement('td', null, React.createElement('span', { className: 'pill green' }, 'Complete')),
+                    React.createElement('td', null, 'Low'),
+                    React.createElement('td', null, 'Smooth handoff')
+                  ),
+                  React.createElement('tr', null,
+                    React.createElement('td', null, 'Huggies'),
+                    React.createElement('td', null, 'Journey Refresh'),
+                    React.createElement('td', null, React.createElement('span', { className: 'pill yellow' }, 'In Progress')),
+                    React.createElement('td', null, 'Medium'),
+                    React.createElement('td', null, 'QA sign-off pending')
+                  )
+                )
+              )
+            )
+          )
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(React.createElement(App));
+    </script>
+  </body>
+</html>
